@@ -69,6 +69,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private boolean mVisualAbHdr;
     private boolean mHeadroomPulseMode;
     private boolean mOpticalPatternMode;
+    private boolean mOpticalPatchMode;
+    private int mOpticalExitDelayMs;
     private String mMode;
 
     @Override
@@ -79,15 +81,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         mVisualAbMode = "visual_ab".equals(mMode);
         mHeadroomPulseMode = "headroom_pulse".equals(mMode);
         mOpticalPatternMode = mMode != null && mMode.startsWith("optical_");
+        mOpticalPatchMode = "optical_patch".equals(mMode);
+        mOpticalExitDelayMs = Math.max(0,
+                getIntent().getIntExtra("optical_exit_ms", 0));
 
         // Ultra HDR gain maps are expanded by the UI renderer only when the window requests
         // HDR. Wide-color-gamut mode alone keeps the ImageView surface in Display P3 SDR.
-        getWindow().setColorMode(mVisualAbMode || mOpticalPatternMode
+        getWindow().setColorMode(mVisualAbMode || mOpticalPatternMode || mOpticalPatchMode
                 ? ActivityInfo.COLOR_MODE_DEFAULT : ActivityInfo.COLOR_MODE_HDR);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         Log.i(TAG, "WINDOW requestedColorMode=" + getWindow().getColorMode());
 
-        if (mOpticalPatternMode) {
+        if (mOpticalPatchMode) {
+            setContentView(createOpticalPatchView());
+            return;
+        } else if (mOpticalPatternMode) {
             setContentView(createOpticalPatternView());
             return;
         }
@@ -114,6 +122,35 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         pattern.setBackgroundColor(color);
         Log.i(TAG, "OPTICAL_PATTERN mode=" + mMode + " color=" + color);
         return pattern;
+    }
+
+    /**
+     * Builds a burn-in-conscious external optical target. The small video surface is the only
+     * HDR layer; the centered gray square remains an SDR layer before and after the video exits.
+     */
+    private View createOpticalPatchView() {
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+
+        mVideoSurface = new SurfaceView(this);
+        mVideoSurface.getHolder().addCallback(this);
+        FrameLayout.LayoutParams videoParams = new FrameLayout.LayoutParams(
+                dp(144), dp(81), Gravity.TOP | Gravity.START);
+        videoParams.setMargins(dp(12), dp(12), 0, 0);
+        root.addView(mVideoSurface, videoParams);
+
+        View sdrPatch = new View(this);
+        sdrPatch.setBackgroundColor(Color.rgb(96, 96, 96));
+        root.addView(sdrPatch, new FrameLayout.LayoutParams(
+                dp(96), dp(96), Gravity.CENTER));
+
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        Log.i(TAG, "OPTICAL_PATCH ready video=144x81dp sdr=96x96dp"
+                + " autoExitMs=" + mOpticalExitDelayMs);
+        return root;
     }
 
     private View createContentView() {
@@ -251,7 +288,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             player.setOnPreparedListener(mp -> {
                 mp.start();
                 Log.i(TAG, "VIDEO prepared durationMs=" + mp.getDuration());
-                if (mAutoPip) {
+                if (mOpticalPatchMode) {
+                    Log.i(TAG, "OPTICAL_PATCH state=HDR");
+                    if (mOpticalExitDelayMs > 0) {
+                        mVideoSurface.postDelayed(
+                                this::exitHdrForOpticalPatch, mOpticalExitDelayMs);
+                    }
+                } else if (mAutoPip) {
                     mVideoSurface.postDelayed(this::enterHdrPip, 1000);
                 }
             });
@@ -270,6 +313,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 .build();
         boolean accepted = enterPictureInPictureMode(params);
         Log.i(TAG, "PIP requested accepted=" + accepted);
+    }
+
+    private void exitHdrForOpticalPatch() {
+        if (!mOpticalPatchMode) return;
+        releasePlayer();
+        mVideoSurface.setVisibility(View.GONE);
+        getWindow().setColorMode(ActivityInfo.COLOR_MODE_DEFAULT);
+        Log.i(TAG, "OPTICAL_PATCH state=SDR requestedColorMode="
+                + getWindow().getColorMode());
     }
 
     @Override
@@ -360,7 +412,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void setStatus(String message) {
-        mStatus.setText(message);
+        if (mStatus != null) {
+            mStatus.setText(message);
+        }
     }
 
     private int dp(int value) {
