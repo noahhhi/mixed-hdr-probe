@@ -68,6 +68,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private boolean mVisualAbMode;
     private boolean mVisualAbHdr;
     private boolean mHeadroomPulseMode;
+    private boolean mOpticalPatternMode;
     private String mMode;
 
     @Override
@@ -77,13 +78,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         mMode = getIntent().getStringExtra("mode");
         mVisualAbMode = "visual_ab".equals(mMode);
         mHeadroomPulseMode = "headroom_pulse".equals(mMode);
+        mOpticalPatternMode = mMode != null && mMode.startsWith("optical_");
 
         // Ultra HDR gain maps are expanded by the UI renderer only when the window requests
         // HDR. Wide-color-gamut mode alone keeps the ImageView surface in Display P3 SDR.
-        getWindow().setColorMode(mVisualAbMode
+        getWindow().setColorMode(mVisualAbMode || mOpticalPatternMode
                 ? ActivityInfo.COLOR_MODE_DEFAULT : ActivityInfo.COLOR_MODE_HDR);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         Log.i(TAG, "WINDOW requestedColorMode=" + getWindow().getColorMode());
+
+        if (mOpticalPatternMode) {
+            setContentView(createOpticalPatternView());
+            return;
+        }
 
         setContentView(createContentView());
         loadUltraHdrImage();
@@ -92,6 +99,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (mHeadroomPulseMode) {
             scheduleHeadroomPulse();
         }
+    }
+
+    private View createOpticalPatternView() {
+        View pattern = new View(this);
+        int color;
+        if ("optical_white".equals(mMode)) {
+            color = Color.WHITE;
+        } else if ("optical_gray".equals(mMode)) {
+            color = Color.rgb(128, 128, 128);
+        } else {
+            color = Color.BLACK;
+        }
+        pattern.setBackgroundColor(color);
+        Log.i(TAG, "OPTICAL_PATTERN mode=" + mMode + " color=" + color);
+        return pattern;
     }
 
     private View createContentView() {

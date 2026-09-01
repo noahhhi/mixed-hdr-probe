@@ -15,6 +15,9 @@ This is an independent engineering probe and is not an official LineageOS applic
 - Enter HDR picture-in-picture above an SDR launcher.
 - Switch between uniform 50% SDR gray and the Ultra HDR image for visual A/B testing.
 - Pulse desired HDR headroom for transition diagnostics.
+- Show uniform black, 50% gray, or white SDR fields for external optical capture.
+- Record the device light/color sensors across a controlled PiP exit without adding a visible
+  instrumentation surface.
 
 The `MixedHdrProbe` logcat tag records decoder, surface, playback, PiP, and A/B state.
 
@@ -23,11 +26,12 @@ The `MixedHdrProbe` logcat tag records decoder, surface, playback, PiP, and A/B 
 Requirements: JDK 17 and Android SDK 36.
 
 ```sh
-./gradlew --no-daemon assembleDebug
+./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
 ```
 
-The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions performs
-the same build and uploads the APK as a workflow artifact.
+The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`; the optional sensor
+recorder is written to `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk`.
+GitHub Actions builds and uploads both.
 
 ## Run
 
@@ -38,10 +42,31 @@ adb shell am start -S -n org.lineageos.mixedhdrprobe/.MainActivity --es mode vid
 adb shell am start -S -n org.lineageos.mixedhdrprobe/.MainActivity --es mode video --ez auto_pip true
 adb shell am start -S -n org.lineageos.mixedhdrprobe/.MainActivity --es mode visual_ab
 adb shell am start -S -n org.lineageos.mixedhdrprobe/.MainActivity --es mode headroom_pulse
+adb shell am start -S -n org.lineageos.mixedhdrprobe/.MainActivity --es mode optical_gray
 ```
 
-This app reports Android and compositor state; it is not a photometer. Claims about optical
-flicker still require visual confirmation or a high-speed light sensor.
+To collect the built-in light/color sensor stream without an extra visible test window:
+
+```sh
+adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb logcat -c
+adb shell am instrument -w \
+  -e scenario pip_exit -e pre_exit_ms 7000 -e post_exit_ms 2500 \
+  org.lineageos.mixedhdrprobe.test/org.lineageos.mixedhdrprobe.OpticalSensorInstrumentation
+adb logcat -d -s MixedHdrOptical:I '*:S'
+```
+
+The built-in sensors primarily observe ambient light and are not positioned or sampled as a panel
+photometer. Their readings are useful for timing and environment diagnostics, but cannot prove
+that a display transition is optically seamless. Such a claim still requires visual confirmation
+or an external high-speed photodiode/colorimeter aimed at the panel.
+
+## Reference screenshot
+
+![Mixed HDR PiP over the launcher](docs/coral-mixed-hdr-pip.png)
+
+This Pixel 4 XL screenshot documents the mixed HDR/SDR layout used during bring-up. PNG capture
+does not preserve the panel's emitted luminance and is therefore not optical evidence.
 
 ## Test assets
 
