@@ -86,5 +86,4 @@ Their origin, encoding, HDR metadata, and hashes are documented in
 
 ## License
 
-Source code is licensed under Apache-2.0. Test assets retain the provenance and terms of their
-documented upstream inputs.
+Independently owned original source and documentation are licensed under [MITNC-1.0](LICENSE). The Gradle wrapper retains [Apache-2.0](LICENSES/Apache-2.0.txt); test assets retain the provenance and terms of their documented upstream inputs. Earlier Apache-licensed copies are unaffected.

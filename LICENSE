@@ -3,6 +3,8 @@ SPDX-License-Identifier: LicenseRef-MITNC-1.0
 
 Copyright (c) 2026 noahhhi
 
+Scope: This grant covers only independently owned source and documentation written for Mixed HDR Probe. It excludes the Gradle wrapper, files derived from AOSP/libultrahdr, the test assets listed in ASSET_PROVENANCE.md, and any other third-party material.
+
 Permission is hereby granted, free of charge, to any person or entity —
 EXCEPT any Excluded Party defined below — obtaining a copy of this
 software, source code, research, prose, documentation, benchmarks,
